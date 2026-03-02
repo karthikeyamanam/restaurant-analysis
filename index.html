@@ -1,0 +1,462 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Restaurant Order Analytics</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;800&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg-color: #0f172a;
+            --container-bg: rgba(30, 41, 59, 0.7);
+            --text-main: #f8fafc;
+            --text-muted: #94a3b8;
+            --accent: #38bdf8;
+            --accent-hover: #0284c7;
+            --border: rgba(255, 255, 255, 0.1);
+        }
+
+        body {
+            font-family: 'Inter', sans-serif;
+            background: linear-gradient(135deg, #0f172a 0%, #1e1b4b 100%);
+            color: var(--text-main);
+            margin: 0;
+            padding: 0;
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+
+        .header {
+            text-align: center;
+            margin-top: 3rem;
+            margin-bottom: 2rem;
+            animation: fadeInDown 0.8s ease-out;
+        }
+
+        .header h1 {
+            font-size: 2.5rem;
+            font-weight: 800;
+            margin: 0;
+            background: linear-gradient(to right, #38bdf8, #818cf8);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            letter-spacing: -0.5px;
+        }
+        
+        .header p {
+            color: var(--text-muted);
+            font-size: 1.1rem;
+            margin-top: 0.5rem;
+        }
+
+        .dashboard-container {
+            width: 90%;
+            max-width: 1200px;
+            background: var(--container-bg);
+            backdrop-filter: blur(16px);
+            -webkit-backdrop-filter: blur(16px);
+            border: 1px solid var(--border);
+            border-radius: 24px;
+            padding: 2rem;
+            box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.5);
+            animation: fadeInUp 0.8s ease-out;
+            margin-bottom: 4rem;
+        }
+
+        .tabs {
+            display: flex;
+            justify-content: center;
+            gap: 1rem;
+            margin-bottom: 2rem;
+            border-bottom: 1px solid var(--border);
+            padding-bottom: 1rem;
+        }
+
+        .tab-btn {
+            background: transparent;
+            color: var(--text-muted);
+            border: none;
+            padding: 0.75rem 1.5rem;
+            font-size: 1rem;
+            font-weight: 600;
+            font-family: 'Inter', sans-serif;
+            cursor: pointer;
+            border-radius: 12px;
+            transition: all 0.3s ease;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .tab-btn:hover {
+            color: var(--text-main);
+            background: rgba(255, 255, 255, 0.05);
+        }
+
+        .tab-btn.active {
+            color: var(--text-main);
+            background: rgba(56, 189, 248, 0.1);
+            color: var(--accent);
+        }
+
+        .tab-content {
+            display: none;
+            animation: fadeIn 0.5s ease-out;
+        }
+
+        .tab-content.active {
+            display: block;
+        }
+
+        .chart-container {
+            position: relative;
+            height: 400px;
+            width: 100%;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+
+        .loading {
+            position: absolute;
+            color: var(--text-muted);
+            font-size: 1.2rem;
+            display: none;
+        }
+
+        /* Animations */
+        @keyframes fadeIn {
+            from { opacity: 0; }
+            to { opacity: 1; }
+        }
+
+        @keyframes fadeInUp {
+            from { opacity: 0; transform: translateY(20px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        @keyframes fadeInDown {
+            from { opacity: 0; transform: translateY(-20px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        /* Custom Scrollbar */
+        ::-webkit-scrollbar {
+            width: 8px;
+        }
+        ::-webkit-scrollbar-track {
+            background: var(--bg-color);
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #334155;
+            border-radius: 4px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #475569;
+        }
+        
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 1.5rem;
+            margin-bottom: 2rem;
+            display: none; /* Initially hidden */
+        }
+        
+        .stat-card {
+            background: rgba(255, 255, 255, 0.03);
+            border: 1px solid var(--border);
+            border-radius: 16px;
+            padding: 1.5rem;
+            text-align: center;
+            transition: transform 0.3s;
+        }
+        
+        .stat-card:hover {
+            transform: translateY(-5px);
+            background: rgba(255, 255, 255, 0.05);
+        }
+        
+        .stat-card h3 {
+            margin: 0;
+            font-size: 0.9rem;
+            color: var(--text-muted);
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+        
+        .stat-card p {
+            margin: 0.5rem 0 0;
+            font-size: 2rem;
+            font-weight: 800;
+            color: var(--accent);
+        }
+    </style>
+</head>
+<body>
+
+    <div class="header">
+        <h1>Restaurant Analytics</h1>
+        <p>Comprehensive Insights & Order Patterns</p>
+    </div>
+
+    <div class="dashboard-container">
+        <!-- Dashboard Stats Overview (Dynamic) -->
+        <div class="stats-grid" id="topStats">
+            <div class="stat-card">
+                <h3>Total Orders</h3>
+                <p id="totalOrders">-</p>
+            </div>
+            <div class="stat-card">
+                <h3>Total Revenue</h3>
+                <p id="totalRevenue">-</p>
+            </div>
+            <div class="stat-card">
+                <h3>Top Dish</h3>
+                <p id="topDishName">-</p>
+            </div>
+        </div>
+
+        <div class="tabs">
+            <button class="tab-btn active" onclick="switchTab('patterns')">Order Patterns</button>
+            <button class="tab-btn" onclick="switchTab('dishes')">Popular Dishes</button>
+            <button class="tab-btn" onclick="switchTab('peak')">Peak Hours</button>
+        </div>
+
+        <div id="patterns" class="tab-content active">
+            <div class="chart-container">
+                <div class="loading" id="load-patterns">Loading data...</div>
+                <canvas id="patternsChart"></canvas>
+            </div>
+        </div>
+
+        <div id="dishes" class="tab-content">
+            <div class="chart-container">
+                <div class="loading" id="load-dishes">Loading data...</div>
+                <canvas id="dishesChart"></canvas>
+            </div>
+        </div>
+
+        <div id="peak" class="tab-content">
+            <div class="chart-container">
+                <div class="loading" id="load-peak">Loading data...</div>
+                <canvas id="peakChart"></canvas>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Set default Chart.js configuration for dark theme
+        Chart.defaults.color = '#94a3b8';
+        Chart.defaults.font.family = "'Inter', sans-serif";
+        Chart.defaults.scale.grid.color = 'rgba(255, 255, 255, 0.05)';
+        Chart.defaults.plugins.tooltip.backgroundColor = 'rgba(15, 23, 42, 0.9)';
+        Chart.defaults.plugins.tooltip.titleColor = '#f8fafc';
+        Chart.defaults.plugins.tooltip.bodyColor = '#cbd5e1';
+        Chart.defaults.plugins.tooltip.borderColor = 'rgba(255, 255, 255, 0.1)';
+        Chart.defaults.plugins.tooltip.borderWidth = 1;
+        Chart.defaults.plugins.tooltip.padding = 12;
+        Chart.defaults.plugins.tooltip.cornerRadius = 8;
+
+        let charts = {};
+
+        // Tab Switching Logic
+        function switchTab(tabId) {
+            document.querySelectorAll('.tab-btn').forEach(btn => btn.classList.remove('active'));
+            document.querySelectorAll('.tab-content').forEach(content => content.classList.remove('active'));
+
+            document.querySelector(`.tab-btn[onclick="switchTab('${tabId}')"]`).classList.add('active');
+            document.getElementById(tabId).classList.add('active');
+
+            // Load data if chart doesn't exist yet
+            if (!charts[tabId]) {
+                if (tabId === 'patterns') fetchPatterns();
+                if (tabId === 'dishes') fetchDishes();
+                if (tabId === 'peak') fetchPeakTimes();
+            }
+        }
+
+        // Fetch API Helpers
+        async function fetchData(url, loaderId) {
+            document.getElementById(loaderId).style.display = 'block';
+            try {
+                const response = await fetch(url);
+                const data = await response.json();
+                document.getElementById(loaderId).style.display = 'none';
+                return data;
+            } catch (error) {
+                console.error("Error fetching data:", error);
+                document.getElementById(loaderId).innerText = "Failed to load data";
+                return null;
+            }
+        }
+
+        // 1. Order Patterns Chart
+        async function fetchPatterns() {
+            const data = await fetchData('/api/order_patterns', 'load-patterns');
+            if (!data || data.error) return;
+
+            const ctx = document.getElementById('patternsChart').getContext('2d');
+            
+            // Gradient fill
+            const gradient = ctx.createLinearGradient(0, 0, 0, 400);
+            gradient.addColorStop(0, 'rgba(56, 189, 248, 0.5)');
+            gradient.addColorStop(1, 'rgba(56, 189, 248, 0.0)');
+
+            charts['patterns'] = new Chart(ctx, {
+                type: 'line',
+                data: {
+                    labels: data.dates,
+                    datasets: [{
+                        label: 'Daily Orders',
+                        data: data.counts,
+                        borderColor: '#38bdf8',
+                        backgroundColor: gradient,
+                        borderWidth: 3,
+                        pointBackgroundColor: '#0f172a',
+                        pointBorderColor: '#38bdf8',
+                        pointBorderWidth: 2,
+                        pointRadius: 4,
+                        pointHoverRadius: 6,
+                        fill: true,
+                        tension: 0.4 // Smooth curves
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: { display: false }
+                    },
+                    scales: {
+                        y: {
+                            beginAtZero: true,
+                            title: { display: true, text: 'Number of Orders' }
+                        },
+                        x: {
+                            title: { display: true, text: 'Date' }
+                        }
+                    }
+                }
+            });
+        }
+
+        // 2. Popular Dishes Chart
+        async function fetchDishes() {
+            const data = await fetchData('/api/popular_dishes', 'load-dishes');
+            if (!data || data.error) return;
+
+            // Populate top stats since we have overall data here
+            const totalOrders = data.order_counts.reduce((a, b) => a + b, 0);
+            const totalRevenue = data.total_revenue.reduce((a, b) => a + b, 0);
+            
+            document.getElementById('totalOrders').innerText = totalOrders;
+            document.getElementById('totalRevenue').innerText = '₹' + totalRevenue.toLocaleString();
+            document.getElementById('topDishName').innerText = data.dishes[0];
+            document.getElementById('topStats').style.display = 'grid';
+
+            const ctx = document.getElementById('dishesChart').getContext('2d');
+            
+            charts['dishes'] = new Chart(ctx, {
+                type: 'bar',
+                data: {
+                    labels: data.dishes,
+                    datasets: [
+                        {
+                            label: 'Order Count',
+                            data: data.order_counts,
+                            backgroundColor: '#818cf8',
+                            borderRadius: 6,
+                            order: 1
+                        },
+                        {
+                            label: 'Total Revenue (₹)',
+                            data: data.total_revenue,
+                            type: 'line',
+                            borderColor: '#34d399',
+                            backgroundColor: 'rgba(52, 211, 153, 0.1)',
+                            borderWidth: 3,
+                            yAxisID: 'y1',
+                            tension: 0.4,
+                            order: 0
+                        }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    interaction: { mode: 'index', intersect: false },
+                    scales: {
+                        y: {
+                            type: 'linear',
+                            display: true,
+                            position: 'left',
+                            title: { display: true, text: 'Orders' }
+                        },
+                        y1: {
+                            type: 'linear',
+                            display: true,
+                            position: 'right',
+                            title: { display: true, text: 'Revenue (₹)' },
+                            grid: { drawOnChartArea: false }
+                        },
+                        x: {
+                            title: { display: true, text: 'Dish Name' }
+                        }
+                    }
+                }
+            });
+        }
+
+        // 3. Peak Times Chart
+        async function fetchPeakTimes() {
+            const data = await fetchData('/api/peak_times', 'load-peak');
+            if (!data || data.error) return;
+
+            // Format hours labels (e.g., "14" -> "14:00")
+            const labels = data.hours.map(h => `${h.toString().padStart(2, '0')}:00`);
+
+            const ctx = document.getElementById('peakChart').getContext('2d');
+            
+            charts['peak'] = new Chart(ctx, {
+                type: 'bar',
+                data: {
+                    labels: labels,
+                    datasets: [{
+                        label: 'Orders by Hour',
+                        data: data.counts,
+                        backgroundColor: data.counts.map(curr => {
+                            // Highlight the maximum values dynamically
+                            const max = Math.max(...data.counts);
+                            return curr >= max * 0.8 ? '#f472b6' : '#475569';
+                        }),
+                        borderRadius: 4
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: { display: false }
+                    },
+                    scales: {
+                        y: {
+                            beginAtZero: true,
+                            title: { display: true, text: 'Number of Orders' }
+                        },
+                        x: {
+                            title: { display: true, text: 'Time of Day (24h)' }
+                        }
+                    }
+                }
+            });
+        }
+
+        // Init the first tab
+        switchTab('patterns');
+
+    </script>
+</body>
+</html>
